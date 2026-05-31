@@ -6,19 +6,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kizitonwose.calendar.compose.*
-import com.kizitonwose.calendar.core.*
 import java.text.SimpleDateFormat
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.YearMonth
-import java.time.ZoneId
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -29,103 +24,88 @@ fun HearingListScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    val currentMonth = remember { YearMonth.now() }
-    val startMonth = remember { currentMonth.minusMonths(12) }
-    val endMonth = remember { currentMonth.plusMonths(12) }
-
-    val calendarState = rememberCalendarState(
-        startMonth = startMonth,
-        endMonth = endMonth,
-        firstMonth = currentMonth,
-        lastMonth = currentMonth.plusMonths(6),
-        firstDayOfWeek = DayOfWeek.SUNDAY
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = state.selectedDate ?: System.currentTimeMillis()
     )
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Hearings") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("Hearings") },
+                actions = {
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(Icons.Default.CalendarMonth, "Pick date")
+                    }
+                }
+            )
+        }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Calendar(
-                state = calendarState,
-                modifier = Modifier.height(320.dp)
-            ) { day ->
-                val hasHearing = state.hearingDays.contains(day.date.toEpochDay())
-                val isSelected = state.selectedDate?.let {
-                    val localDate = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-                    localDate == day.date
-                } ?: false
-                CalendarDayCell(
-                    day = day,
-                    isSelected = isSelected,
-                    hasHearing = hasHearing,
-                    onClick = {
-                        val calendar = Calendar.getInstance().apply {
-                            set(day.date.year, day.date.monthValue - 1, day.date.dayOfMonth, 0, 0, 0)
-                            set(Calendar.MILLISECOND, 0)
-                        }
-                        viewModel.selectDate(calendar.timeInMillis)
-                    }
-                )
-            }
-
-            if (state.selectedDateHearings.isNotEmpty()) {
+            if (state.selectedDate != null) {
                 Text(
                     "Hearings on ${dateFormat.format(Date(state.selectedDate!!))}",
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(state.selectedDateHearings) { hearing ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onHearingClick(hearing.id) }
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("${hearing.venue} - ${hearing.time}", fontWeight = FontWeight.Medium)
-                                Text(hearing.judgeName, style = MaterialTheme.typography.bodySmall)
-                                Text(hearing.notes, style = MaterialTheme.typography.bodySmall)
+
+                if (state.selectedDateHearings.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No hearings on this date", style = MaterialTheme.typography.bodyLarge)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.selectedDateHearings) { hearing ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable { onHearingClick(hearing.id) }
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text("${hearing.venue} - ${hearing.time}", fontWeight = FontWeight.Medium)
+                                    Text(hearing.judgeName, style = MaterialTheme.typography.bodySmall)
+                                    hearing.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                }
                             }
                         }
                     }
                 }
             } else if (!state.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Select a date with hearings", style = MaterialTheme.typography.bodyLarge)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Tap the calendar icon to pick a date", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(8.dp))
+                        FilledTonalButton(onClick = { showDatePicker = true }) {
+                            Icon(Icons.Default.CalendarMonth, "Pick date")
+                            Spacer(Modifier.width(8.dp))
+                            Text("Pick Date")
+                        }
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-fun CalendarDayCell(
-    day: CalendarDay,
-    isSelected: Boolean,
-    hasHearing: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "${day.date.dayOfMonth}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            )
-            if (hasHearing) {
-                Surface(
-                    modifier = Modifier.size(6.dp).padding(top = 2.dp),
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.primary
-                ) {}
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { viewModel.selectDate(it) }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
             }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }

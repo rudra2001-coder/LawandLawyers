@@ -1,5 +1,6 @@
 package com.rudra.lawandlawyers.presentation.ui.screens.cases
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -302,6 +303,115 @@ fun CaseDetailScreen(
             }
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddStepDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, desc: String, mandatory: Boolean, days: Int?) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var desc by remember { mutableStateOf("") }
+    var mandatory by remember { mutableStateOf(false) }
+    var days by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Custom Step") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
+                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = mandatory, onCheckedChange = { mandatory = it })
+                    Spacer(Modifier.width(8.dp))
+                    Text("Mandatory")
+                }
+                OutlinedTextField(value = days, onValueChange = { days = it }, label = { Text("Due in days (optional)") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (title.isNotBlank()) onConfirm(title, desc, mandatory, days.toIntOrNull())
+            }) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddHearingDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (date: Long, time: String, venue: String, judge: String, notes: String) -> Unit
+) {
+    val datePickerState = rememberDatePickerState()
+    var time by remember { mutableStateOf("") }
+    var venue by remember { mutableStateOf("") }
+    var judge by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Hearing") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DatePicker(state = datePickerState)
+                OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time (HH:MM)") }, singleLine = true)
+                OutlinedTextField(value = venue, onValueChange = { venue = it }, label = { Text("Venue") }, singleLine = true)
+                OutlinedTextField(value = judge, onValueChange = { judge = it }, label = { Text("Judge") }, singleLine = true)
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val selectedDate = datePickerState.selectedDateMillis ?: return@TextButton
+                if (time.isNotBlank() && venue.isNotBlank()) onConfirm(selectedDate, time, venue, judge, notes)
+            }) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddFollowUpDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, dueDate: Long, priority: Int) -> Unit
+) {
+    val datePickerState = rememberDatePickerState()
+    var title by remember { mutableStateOf("") }
+    var priorityIndex by remember { mutableIntStateOf(1) }
+    val priorityLabels = listOf("Low", "Medium", "High")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Follow-up") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
+                DatePicker(state = datePickerState)
+                Text("Priority", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    priorityLabels.forEachIndexed { index, label ->
+                        FilterChip(
+                            selected = priorityIndex == index,
+                            onClick = { priorityIndex = index },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val selectedDate = datePickerState.selectedDateMillis ?: return@TextButton
+                if (title.isNotBlank()) onConfirm(title, selectedDate, priorityIndex)
+            }) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable

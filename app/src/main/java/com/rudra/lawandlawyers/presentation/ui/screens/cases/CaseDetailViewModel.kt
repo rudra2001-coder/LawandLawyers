@@ -61,14 +61,19 @@ class CaseDetailViewModel @Inject constructor(
     fun loadCase(caseId: Long) {
         currentCaseId = caseId
         viewModelScope.launch {
+            val caseFlow = caseRepository.getCaseByIdFlow(caseId)
+            val stepsFlow = caseProcedureStepRepository.getStepsByCase(caseId)
+            val hearingsFlow = hearingRepository.getHearingsByCase(caseId)
+            val followUpsFlow = followUpRepository.getFollowUpsByCase(caseId)
+            val documentsFlow = documentRepository.getDocumentsByCase(caseId)
+            val auditLogsFlow = auditLogRepository.getAuditLogsByCase(caseId)
+
             combine(
-                caseRepository.getCaseByIdFlow(caseId),
-                caseProcedureStepRepository.getStepsByCase(caseId),
-                hearingRepository.getHearingsByCase(caseId),
-                followUpRepository.getFollowUpsByCase(caseId),
-                documentRepository.getDocumentsByCase(caseId),
-                auditLogRepository.getAuditLogsByCase(caseId)
-            ) { case, steps, hearings, followUps, documents, auditLogs ->
+                combine(stepsFlow, hearingsFlow, followUpsFlow, documentsFlow, auditLogsFlow) { a, b, c, d, e ->
+                    CombinedData(a, b, c, d, e)
+                },
+                caseFlow
+            ) { (steps, hearings, followUps, documents, auditLogs), case ->
                 val sectionName = if (case != null) {
                     sectionRepository.getSectionById(case.sectionId)?.title ?: ""
                 } else ""
@@ -85,6 +90,14 @@ class CaseDetailViewModel @Inject constructor(
             }.collect()
         }
     }
+
+    private data class CombinedData(
+        val steps: List<CaseProcedureStep>,
+        val hearings: List<Hearing>,
+        val followUps: List<FollowUp>,
+        val documents: List<Document>,
+        val auditLogs: List<AuditLog>
+    )
 
     fun toggleShowAuditLog() {
         _state.value = _state.value.copy(showAuditLog = !_state.value.showAuditLog)

@@ -106,7 +106,7 @@ private fun CaseStatusPieChart(state: AnalyticsState) {
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.size(140.dp)) {
-                        val total = slices.sumOf { it.value }
+                        val total = slices.map { it.value }.sum()
                         var startAngle = -90f
                         slices.forEach { slice ->
                             val sweepAngle = (slice.value / total) * 360f
@@ -127,7 +127,7 @@ private fun CaseStatusPieChart(state: AnalyticsState) {
                             Paint().apply {
                                 textSize = 28f
                                 textAlign = Paint.Align.CENTER
-                                this.color = android.graphics.Color.DARK_GRAY
+                                this.color = android.graphics.Color.DKGRAY
                                 isFakeBoldText = true
                             }
                         )
